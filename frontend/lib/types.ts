@@ -121,4 +121,6 @@ export interface CvMatch {
 export interface CvMatchResult {
   profile_summary: string
   matches: CvMatch[]
+  /** Jobs outside the person's field where some of their experience helps; only when real matches are few. */
+  related?: CvMatch[]
 }

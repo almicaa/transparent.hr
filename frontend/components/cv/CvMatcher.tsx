@@ -25,6 +25,9 @@ const COPY = {
     matches: "Oglasi koji ti odgovaraju",
     missing: "Nedostaje ti",
     none: "Trenutno nema oglasa koji dobro odgovaraju tvom CV-u. Novi stižu svakih nekoliko sati.",
+    noneInField: "Trenutno nema oglasa u tvojoj struci. Novi stižu svakih nekoliko sati.",
+    related: "Srodni poslovi",
+    relatedNote: "Nisu u tvojoj struci, ali dio tvog iskustva u njima dobro dođe. Prije prijave pročitaj uvjete u oglasu.",
     browse: "Pregledaj sve oglase →",
   },
   en: {
@@ -42,6 +45,9 @@ const COPY = {
     matches: "Jobs that fit you",
     missing: "You're missing",
     none: "There are no jobs that fit your CV well right now. New ones arrive every few hours.",
+    noneInField: "There are no jobs in your field right now. New ones arrive every few hours.",
+    related: "Related jobs",
+    relatedNote: "They're outside your field, but some of your experience carries over. Read the requirements in the ad before applying.",
     browse: "Browse all jobs →",
   },
 }
@@ -77,7 +83,7 @@ export default function CvMatcher() {
     trackEvent("cv_upload", { language: locale })
     try {
       const result = await matchCv(file, locale)
-      trackEvent("cv_matches", { count: result.matches.length })
+      trackEvent("cv_matches", { count: result.matches.length, related: result.related?.length ?? 0 })
       setState({ kind: "done", result })
     } catch (e) {
       setState({ kind: "error", message: e instanceof Error ? e.message : t.failed })
@@ -87,6 +93,7 @@ export default function CvMatcher() {
   }
 
   const loading = state.kind === "loading"
+  const related = state.kind === "done" ? state.result.related ?? [] : []
 
   return (
     <div className="cv">
@@ -153,6 +160,8 @@ export default function CvMatcher() {
                   ))}
                 </ol>
               </>
+            ) : related.length ? (
+              <p className="cv-results__none">{t.noneInField}</p>
             ) : (
               <div className="saved-empty">
                 <p>{t.none}</p>
@@ -161,6 +170,24 @@ export default function CvMatcher() {
                 </Link>
               </div>
             )}
+            {related.length ? (
+              <>
+                <div className="results-head cv-results__related-head">
+                  <h2>{t.related}</h2>
+                  <p>{t.relatedNote}</p>
+                </div>
+                <ul className="cv-results__list">
+                  {related.map(({ job, reason }) => (
+                    <li key={job.id} className="cv-match cv-match--related">
+                      <div className="cv-match__note">
+                        <p className="cv-match__reason">{reason}</p>
+                      </div>
+                      <JobCard job={job} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
           </section>
         ) : null}
       </div>

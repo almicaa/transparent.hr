@@ -28,6 +28,9 @@ MAX_DOCX_TEXT_BYTES = 2 * 1024 * 1024
 """Cap on the unzipped document.xml, so a zip bomb can't eat the server's memory."""
 MAX_MATCHES = 10
 SHORTLIST_SIZE = 25
+MAX_RELATED = 5
+RELATED_BELOW = 3
+"""Related jobs are shown only when there are fewer real matches than this."""
 AD_TEXT_LIMIT = 4000
 """Characters of each shortlisted ad sent in the second round."""
 
@@ -60,12 +63,26 @@ ANSWER_LANGUAGE = {
 
 
 # What Claude returns; job ids are checked against the lists we sent.
+class _Related(BaseModel):
+    job_id: int
+    reason: str = Field(
+        description=(
+            "Jedna kratka, iskrena rečenica na jeziku odgovora, u 2. licu: što iz životopisa ovdje dobro dođe "
+            "i po čemu se posao razlikuje od onoga što osoba inače radi."
+        )
+    )
+
+
 class _Shortlist(BaseModel):
     is_cv: bool = Field(description="False ako dokument nije životopis.")
     profile_summary: str = Field(
         description="1-2 kratke rečenice na jeziku odgovora, u 2. licu: sažetak profila osobe (zanimanje, iskustvo, ključne vještine, projekti). Bez preporuka poslova i bez ocjenjivanja."
     )
     candidate_ids: list[int] = Field(description=f"Do {SHORTLIST_SIZE} id-jeva oglasa koji bi mogli odgovarati, najbolji prvi.")
+    related: list[_Related] = Field(
+        default_factory=list,
+        description=f"Do {MAX_RELATED} srodnih poslova izvan struke osobe, koji nisu u candidate_ids. Prazan popis ako ih nema.",
+    )
 
 
 class _Gap(BaseModel):
@@ -107,6 +124,8 @@ Korisnik ti šalje svoj životopis. Ispod je popis svih trenutno aktivnih oglasa
 id | naziv | poslodavac | lokacija | grana | plaća | obrazovanje / iskustvo
 
 Ovo je prvi krug: izaberi do {SHORTLIST_SIZE} oglasa koji bi mogli odgovarati osobi po iskustvu, vještinama, obrazovanju i razini senioriteta. Cijele oglase (s uvjetima) pročitat ćeš u drugom krugu, pa ovdje radije uzmi koji oglas više. Ako životopis spominje grad ili željenu plaću, daj prednost takvim oglasima; ako ne, ne pretpostavljaj.
+
+Izaberi i do {MAX_RELATED} srodnih poslova (related): oglase koji nisu u struci osobe, ali u kojima joj dio iskustva ili vještina stvarno dobro dođe, npr. web developerici administrator webshopa ili digitalni marketing, prodavačici posao na recepciji. Ne stavljaj iste oglase kao u candidate_ids. Uzmi samo poslove za koje osoba po životopisu realno ima šanse; ako takvih nema, vrati prazan popis. Za svaki napiši jednu iskrenu rečenicu koja kaže što joj od iskustva tu dobro dođe i po čemu se posao razlikuje od onoga što inače radi, npr. "Nije developerski posao, ali iskustvo s WordPressom i webshopovima ovdje ti dobro dođe.". Ne tvrdi da osoba ispunjava uvjete koje ne vidiš u retku oglasa.
 
 Napiši i kratak sažetak profila (profile_summary): samo tko je osoba, što zna i što je radila, npr. "Ti si web developerica s iskustvom u PHP-u i Pythonu, a izgradila si i portal Transparent.hr.". Ne piši koji joj poslovi odgovaraju ili ne odgovaraju i ne ocjenjuj ni umanjuj njezino iskustvo (bez "manje zahtjevne uloge", "a ne fizički poslovi" i sl.); to se vidi iz odabranih oglasa. Ako dokument nije životopis, postavi is_cv na false i vrati prazan popis.
 
@@ -278,7 +297,7 @@ def match_cv(
     candidate_ids = list(dict.fromkeys(i for i in shortlist.candidate_ids if i in jobs))[:SHORTLIST_SIZE]
     summary = shortlist.profile_summary.strip()
     if not candidate_ids:
-        return CvMatchResult(profile_summary=summary, matches=[])
+        return CvMatchResult(profile_summary=summary, matches=[], related=_related(shortlist, jobs, set()))
 
     # Round 2: read the shortlisted ads in full and pick the final matches.
     ads = "\n\n".join(_ad_block(jobs[i][0], jobs[i][2]) for i in candidate_ids)
@@ -305,4 +324,23 @@ def match_cv(
         if len(matches) == MAX_MATCHES:
             break
 
-    return CvMatchResult(profile_summary=summary, matches=matches)
+    related = _related(shortlist, jobs, set(candidate_ids)) if len(matches) < RELATED_BELOW else []
+    return CvMatchResult(profile_summary=summary, matches=matches, related=related)
+
+
+def _related(shortlist: _Shortlist, jobs: dict, exclude: set[int]) -> list[CvMatch]:
+    """Jobs outside the person's field that still use some of their experience,
+    shown when there are few real matches. Never one that went to round two: if
+    round two dropped it, a requirement was missing."""
+    out: list[CvMatch] = []
+    for r in shortlist.related:
+        if r.job_id not in jobs or r.job_id in exclude or any(x.job.id == r.job_id for x in out):
+            continue
+        job, count, locations = jobs[r.job_id]
+        job_out = JobOut.model_validate(job, from_attributes=True)
+        if count > 1:
+            job_out.group_count, job_out.group_locations = count, locations
+        out.append(CvMatch(job=job_out, reason=r.reason.strip()))
+        if len(out) == MAX_RELATED:
+            break
+    return out

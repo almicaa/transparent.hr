@@ -21,7 +21,7 @@ from app.db.session import Base  # noqa: E402
 from app.models.job import Job  # noqa: E402
 from app.repositories.job_repository import JobRepository  # noqa: E402
 from app.services import cv_match  # noqa: E402
-from app.services.cv_match import CvError, _Answer, _Gap, _Match, _Shortlist, detect_type, docx_text, match_cv  # noqa: E402
+from app.services.cv_match import CvError, _Answer, _Gap, _Match, _Related, _Shortlist, detect_type, docx_text, match_cv  # noqa: E402
 
 
 def make_docx(paragraphs: list[str]) -> bytes:
@@ -76,8 +76,13 @@ def use_fake(monkeypatch, *answers, **kw) -> FakeClient:
     return fake
 
 
-def shortlist(*ids, is_cv=True):
-    return _Shortlist(is_cv=is_cv, profile_summary="Skladištarka s 4 godine iskustva.", candidate_ids=list(ids))
+def shortlist(*ids, is_cv=True, related=()):
+    return _Shortlist(
+        is_cv=is_cv,
+        profile_summary="Skladištarka s 4 godine iskustva.",
+        candidate_ids=list(ids),
+        related=[_Related(job_id=i, reason=f"Srodno {i}.") for i in related],
+    )
 
 
 def test_docx_text_reads_paragraphs():
@@ -133,6 +138,27 @@ def test_empty_shortlist_skips_round_two(monkeypatch, repo):
     fake = use_fake(monkeypatch, shortlist())
     assert match_cv(repo, "cv.docx", None, CV_DOCX).matches == []
     assert len(fake.calls) == 1
+
+
+def test_related_when_nothing_fits(monkeypatch, repo):
+    # 999 is made up and 3 is inactive; 2 is offered twice.
+    use_fake(monkeypatch, shortlist(related=(2, 999, 3, 2)))
+    result = match_cv(repo, "cv.docx", None, CV_DOCX)
+    assert result.matches == []
+    assert [(r.job.id, r.reason, r.missing) for r in result.related] == [(2, "Srodno 2.", None)]
+
+
+def test_related_skips_jobs_round_two_dropped(monkeypatch, repo):
+    # Job 1 was shortlisted and dropped in round 2 (a requirement is missing), so it isn't offered as related.
+    use_fake(monkeypatch, shortlist(1, related=(1, 2)), _Answer(matches=[]))
+    assert [r.job.id for r in match_cv(repo, "cv.docx", None, CV_DOCX).related] == [2]
+
+
+def test_no_related_with_enough_matches(monkeypatch, repo):
+    monkeypatch.setattr(cv_match, "RELATED_BELOW", 1)
+    use_fake(monkeypatch, shortlist(1, related=(2,)), _Answer(matches=[_Match(job_id=1, reason="Odgovara.")]))
+    result = match_cv(repo, "cv.docx", None, CV_DOCX)
+    assert [m.job.id for m in result.matches] == [1] and result.related == []
 
 
 def test_pdf_is_sent_as_document(monkeypatch, repo):
