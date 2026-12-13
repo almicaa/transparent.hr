@@ -55,9 +55,6 @@ export default function Header({ showBlog = false }: { showBlog?: boolean }) {
           <Link href={href("/studentski-poslovi")} onClick={close}>
             {t.student}
           </Link>
-          <Link href={href("/cv")} onClick={close}>
-            {t.smartSearch}
-          </Link>
           <Link href={href("/o-nama")} onClick={close}>
             {t.about}
           </Link>
@@ -74,6 +71,13 @@ export default function Header({ showBlog = false }: { showBlog?: boolean }) {
               <span aria-hidden="true">♥</span> {t.saved} <span className="site-nav__count">{savedCount}</span>
             </Link>
           ) : null}
+          <Link href={href("/cv")} className="site-nav__cta" onClick={close}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+              <path d="M14 3v5h5M9 13h6M9 17h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            {t.smartSearch}
+          </Link>
         </nav>
 
         <div className="site-nav__tools">
