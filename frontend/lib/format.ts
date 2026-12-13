@@ -93,16 +93,25 @@ const PERIOD_SUFFIX: Record<Locale, Record<string, string>> = {
 
 /** "1.100 – 1.500 €", "od 2.000 €", "3 – 4 €/h" (or "€1,100 – €1,500", "from €2,000")
  * from the parsed numbers; falls back to the ad's own text. */
+/** Whole euros for monthly and yearly pay; hourly pay keeps its cents ("6,56", "7,50", "8"). */
+function payNumber(n: number, hourly: boolean, locale: Locale): string {
+  if (!hourly) return formatNumber(Math.round(n), locale)
+  const cents = Math.round(n * 100) % 100 !== 0
+  return n.toLocaleString(INTL_LOCALE[locale], { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: 2 })
+}
+
 export function salaryAmount(job: Job, locale: Locale = DEFAULT_LOCALE): string | null {
   const { salary_min: lo, salary_max: hi } = job
   if (lo === null) return job.salary_shown ? cleanSalary(job.salary_text) : null
   const period = PERIOD_SUFFIX[locale][job.salary_period ?? ""] ?? ""
-  const money = (n: number) => `${euro(n, locale)}${period}`
+  const hourly = job.salary_period === "hour"
+  const num = (n: number) => payNumber(n, hourly, locale)
+  const money = (n: number) => `${locale === "en" ? `€${num(n)}` : `${num(n)} €`}${period}`
   const [from, upTo] = locale === "en" ? ["from", "up to"] : ["od", "do"]
   if (job.salary_type === "from" || job.salary_type === "above") return `${from} ${money(lo)}`
   if (job.salary_type === "up_to") return `${upTo} ${money(hi ?? lo)}`
   if (hi === null || hi === lo) return money(lo)
   // Croatian puts the sign once at the end ("1.100 – 1.500 €"); English on both ("€1,100 – €1,500").
   if (locale === "en") return `${money(lo)} – ${money(hi)}`
-  return `${formatNumber(Math.round(lo))} – ${formatNumber(Math.round(hi))} €${period}`
+  return `${num(lo)} – ${num(hi)} €${period}`
 }
