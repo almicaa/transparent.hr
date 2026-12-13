@@ -12,7 +12,7 @@ const COPY = {
   hr: {
     closeMenu: "Zatvori meni",
     openMenu: "Otvori meni",
-    jobs: "Oglasi",
+    jobs: "Poslovi",
     student: "Studentski poslovi",
     smartSearch: "Pametna pretraga",
     about: "O nama",
