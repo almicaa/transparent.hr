@@ -23,6 +23,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Check secrets
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          ok=1
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Secret DATABASE_URL nije postavljen (Settings → Secrets and variables → Actions → Repository secrets)."; ok=0
+          elif ! printf '%s' "$DATABASE_URL" | grep -qE '^postgres(ql)?(\+[a-z0-9]+)?://'; then
+            echo "::error::DATABASE_URL ne počinje s postgresql:// — upiši samo sam connection string, bez 'DATABASE_URL=' i bez navodnika."; ok=0
+          fi
+          if [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Secret BACKUP_PASSPHRASE nije postavljen."; ok=0
+          fi
+          [ "$ok" = 1 ]
+
       - name: Dump database
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
