@@ -57,7 +57,7 @@ function Croatian() {
 
       <h2>Pretraga po životopisu</h2>
       <p>
-        Na stranici <Link href="/cv">Pametna pretraga</Link> možeš učitati svoj životopis. Datoteku šaljemo AI modelu{" "}
+        Na stranici <Link href="/cv">Pretraga po CV-u</Link> možeš učitati svoj životopis. Datoteku šaljemo AI modelu{" "}
         <strong>Claude</strong> tvrtke Anthropic, isključivo da bi među oglasima izabrao one koji ti odgovaraju. Mi
         životopis <strong>ne spremamo</strong>: obrađuje se u memoriji i briše čim stigne odgovor, a ne spremamo ni
         rezultate. Anthropic podatke poslane preko API-ja ne koristi za treniranje modela; više u{" "}
@@ -121,7 +121,7 @@ function English() {
 
       <h2>CV search</h2>
       <p>
-        On the <Link href={localePath("en", "/cv")}>Smart search</Link> page you can upload your CV. We send the file to
+        On the <Link href={localePath("en", "/cv")}>CV search</Link> page you can upload your CV. We send the file to
         the AI model <strong>Claude</strong> by Anthropic, solely so it can pick the job ads that fit you. We{" "}
         <strong>do not store</strong> your CV: it is processed in memory and deleted as soon as the answer arrives, and we
         don&apos;t store the results either. Anthropic does not use data sent through its API to train models; more in

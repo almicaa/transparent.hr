@@ -4,12 +4,12 @@ import CvMatcher from "../../../components/cv/CvMatcher"
 
 const COPY = {
   hr: {
-    title: "Pametna pretraga po tvom CV-u",
+    title: "Pronađi poslove koji odgovaraju tvom CV-u",
     description: "Učitaj životopis i AI će među oglasima s plaćom izabrati one koji ti najbolje odgovaraju. CV ne spremamo.",
     lead: "Učitaj životopis, a AI će među svim oglasima s plaćom izabrati one koji ti najbolje odgovaraju.",
   },
   en: {
-    title: "Smart search with your CV",
+    title: "Find jobs that fit your CV",
     description: "Upload your CV and AI picks the jobs with a listed salary that fit you best. We don't keep your CV.",
     lead: "Upload your CV and AI will pick, from every job with a listed salary, the ones that fit you best.",
   },
