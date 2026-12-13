@@ -1,4 +1,4 @@
-"""Run all active scrapers in sequence: posao.hr, mojposao.hr, HZZ
+"""Run all active scrapers in sequence: posao.hr, mojposao.hr, HZZ, studentposao.hr
 
 Each source runs on its own: if one fails, the others still run. A source
 whose last two runs failed or found no ads at all (usually a changed page
@@ -17,10 +17,10 @@ import urllib.request
 
 try:
     from scraper import base_scraper as base
-    from scraper import posao_hr, mojposao_hr, hzz_hr
+    from scraper import posao_hr, mojposao_hr, hzz_hr, studentposao_hr
 except Exception:
     import base_scraper as base
-    import posao_hr, mojposao_hr, hzz_hr
+    import posao_hr, mojposao_hr, hzz_hr, studentposao_hr
 
 from shared.email_notify import send_notification
 
@@ -88,6 +88,7 @@ async def run_all(max_jobs=None, dry_run=False) -> bool:
         # mojposao's own search API reports totalPages, which bounds the loop.
         ("mojposao", "MojPosao", lambda: mojposao_hr.scrape_jobs(max_jobs=max_jobs)),
         ("hzz", "HZZ", lambda: hzz_hr.scrape_hzz(max_jobs=max_jobs)),
+        ("studentposao", "StudentPosao", lambda: studentposao_hr.scrape_studentposao(max_jobs=max_jobs)),
     ]
 
     all_new: list[dict] = []

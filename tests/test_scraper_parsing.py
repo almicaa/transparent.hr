@@ -240,3 +240,54 @@ def test_basis_word_far_from_the_pay_does_not_count():
     assert base.basis_from_ad_text(ad) is None
     assert base.missed_basis_hint(ad).endswith("Tvrtka posluje neto profitabilno.")
     assert base.basis_from_ad_text(None) is None
+
+
+# --- studentposao.hr ---------------------------------------------------------
+
+from scraper import studentposao_hr  # noqa: E402
+
+STUDENT_SITEMAP = """<urlset>
+<url><loc>https://studentposao.hr/</loc></url>
+<url><loc>https://studentposao.hr/oglas/kendic-ispomoc-u-kuhinji-split-cc24</loc></url>
+<url><loc>https://studentposao.hr/poslovi/split</loc></url>
+<url><loc>https://studentposao.hr/oglas/kendic-ispomoc-u-kuhinji-split-cc24</loc></url>
+</urlset>"""
+
+STUDENT_AD = """<html><head>
+<script type="application/ld+json">{"@type": "Organization", "name": "StudentPosao"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org/", "@type": "JobPosting",
+ "title": "ISPOMO&#262; U KUHINJI", "description": "Rad na pultu, priprema, kasa.",
+ "datePosted": "2026-12-12", "validThrough": "2026-12-21",
+ "jobLocation": {"@type": "Place", "address": {"addressLocality": "Split", "addressRegion": "Splitsko-dalmatinska županija"}},
+ "hiringOrganization": {"@type": "Organization", "name": "KENDIĆ d.o.o."},
+ "baseSalary": {"@type": "MonetaryAmount", "currency": "EUR", "value": {"@type": "QuantitativeValue", "value": 7.5, "unitText": "HOUR"}}}</script>
+</head><body>
+<a href="/student-servis/split" class="chip"><svg><path d="M1"/></svg>SC Split</a>
+<a href="/poslovi/kategorija-ugostiteljstvo" class="chip"><svg></svg> Ugostiteljstvo </a>
+<span>Napomena vrijeme</span><span class="flex-1 h-px"></span></div><p>Ujutro ili popodne</p>
+<span>Mjesto rada</span><span class="flex-1 h-px"></span>
+<dt class="x">Radnici</dt> <dd class="y">4</dd>
+</body></html>"""
+
+
+def test_studentposao_sitemap_keeps_ads_once():
+    assert studentposao_hr.parse_sitemap(STUDENT_SITEMAP) == ["https://studentposao.hr/oglas/kendic-ispomoc-u-kuhinji-split-cc24"]
+    assert studentposao_hr.external_id("https://studentposao.hr/oglas/abc-123") == "studentposao-abc-123"
+
+
+def test_studentposao_ad():
+    d = studentposao_hr.parse_detail(STUDENT_AD)
+    assert d["title"] == "ISPOMOĆ U KUHINJI"
+    assert (d["company"], d["location"], d["address_region"]) == ("KENDIĆ d.o.o.", "Split", "Splitsko-dalmatinska županija")
+    assert (d["category_raw"], d["service"], d["openings"]) == ("Ugostiteljstvo", "SC Split", 4)
+    assert (d["salary_min"], d["salary_max"], d["salary_text"]) == (7.5, 7.5, "7,5 €/h")
+    assert d["expires_at"] == datetime(2026, 12, 21, 23, 59, 59, tzinfo=HR_TZ)
+    assert "Napomena: Ujutro ili popodne" in d["ad_text"] and "Student servis: SC Split" in d["ad_text"]
+
+
+def test_studentposao_salary_only_when_hourly_eur():
+    ad = STUDENT_AD.replace('"unitText": "HOUR"', '"unitText": "MONTH"')
+    assert studentposao_hr.parse_detail(ad)["salary_min"] is None
+    ranged = STUDENT_AD.replace('"value": 7.5,', '"minValue": 7, "maxValue": 9,')
+    assert studentposao_hr.parse_detail(ranged)["salary_text"] == "7 - 9 €/h"
+    assert studentposao_hr.parse_detail("<html></html>") is None

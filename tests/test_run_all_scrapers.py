@@ -51,10 +51,11 @@ def emails(monkeypatch):
     return sent
 
 
-def use(monkeypatch, posao, mojposao, hzz):
+def use(monkeypatch, posao, mojposao, hzz, studentposao=None):
     monkeypatch.setattr(runner.posao_hr, "scrape_posao", posao)
     monkeypatch.setattr(runner.mojposao_hr, "scrape_jobs", mojposao)
     monkeypatch.setattr(runner.hzz_hr, "scrape_hzz", hzz)
+    monkeypatch.setattr(runner.studentposao_hr, "scrape_studentposao", studentposao or fake_scraper("studentposao", found=800))
 
 
 def run():
@@ -81,7 +82,7 @@ def test_failing_source_does_not_stop_the_others(db, emails, monkeypatch):
     assert run() is True  # first failure: no alert yet
 
     statuses = logs(db)
-    assert [(s, st) for s, st, _ in statuses] == [("posao", "error"), ("mojposao", "success"), ("hzz", "success")]
+    assert [(s, st) for s, st, _ in statuses] == [("posao", "error"), ("mojposao", "success"), ("hzz", "success"), ("studentposao", "success")]
     assert "selector not found" in statuses[0][2]
     assert [s for s, _ in emails] == ["Transparent.hr: 1 novih oglasa s plaćom"]
 
