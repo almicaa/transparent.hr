@@ -13,6 +13,7 @@ const COPY = {
     closeMenu: "Zatvori meni",
     openMenu: "Otvori meni",
     jobs: "Oglasi",
+    student: "Studentski poslovi",
     smartSearch: "Pametna pretraga",
     about: "O nama",
     analytics: "Analitika",
@@ -22,6 +23,7 @@ const COPY = {
     closeMenu: "Close menu",
     openMenu: "Open menu",
     jobs: "Jobs",
+    student: "Student jobs",
     smartSearch: "Smart search",
     about: "About",
     analytics: "Analytics",
@@ -49,6 +51,9 @@ export default function Header({ showBlog = false }: { showBlog?: boolean }) {
         <nav className={`site-nav__links ${open ? "site-nav__links--open" : ""}`}>
           <Link href={href("/jobs")} onClick={close}>
             {t.jobs}
+          </Link>
+          <Link href={href("/studentski-poslovi")} onClick={close}>
+            {t.student}
           </Link>
           <Link href={href("/cv")} onClick={close}>
             {t.smartSearch}

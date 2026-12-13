@@ -26,10 +26,11 @@ const EMPTY_FILTER_DATA: FilterData = {
   salary_histogram: [],
 }
 
-function toApiParams(filters: JobFilters, search: string, page: number): GetJobsParams {
+function toApiParams(filters: JobFilters, search: string, page: number, student: boolean): GetJobsParams {
   const { location } = filters
   return {
     page,
+    student: student ? "yes" : "no",
     per_page: PER_PAGE,
     salary_shown: "yes",
     search: search || undefined,
@@ -67,6 +68,8 @@ const COPY = {
     clearFilters: "Očisti filtere",
     shown: (n: string, total: string) => `Prikazano ${n} od ${total}`,
     more: "Prikaži još oglasa",
+    studentHeading: "Studentski poslovi sa satnicom",
+    highestHourly: "Najviša satnica",
   },
   en: {
     heading: "Jobs in Croatia with the salary listed",
@@ -79,6 +82,8 @@ const COPY = {
     clearFilters: "Clear filters",
     shown: (n: string, total: string) => `Showing ${n} of ${total}`,
     more: "Show more jobs",
+    studentHeading: "Student jobs with the hourly pay listed",
+    highestHourly: "Highest hourly pay",
   },
 }
 
@@ -89,9 +94,14 @@ const SORT_TABS: { value: JobSort; label: "newest" | "highestPay" }[] = [
 ]
 
 /** "313 oglasa s plaćom" — the adjective phrase agrees with the count. / "313 jobs with a salary" */
-function resultsTitle(n: number, locale: Locale): string {
+function resultsTitle(n: number, locale: Locale, student: boolean): string {
+  const one = n % 10 === 1 && n % 100 !== 11
+  if (student) {
+    if (locale === "en") return `${formatNumber(n, locale)} student ${n === 1 ? "job" : "jobs"}`
+    return `${n} ${one ? "studentski posao" : "studentskih poslova"}`
+  }
   if (locale === "en") return `${formatNumber(n, locale)} ${n === 1 ? "job" : "jobs"} with a salary`
-  return `${n} ${n % 10 === 1 && n % 100 !== 11 ? "oglas" : "oglasa"} s plaćom`
+  return `${n} ${one ? "oglas" : "oglasa"} s plaćom`
 }
 
 // Filters live in the URL so a filtered list can be shared or bookmarked and
@@ -124,9 +134,13 @@ interface JobBrowserProps {
   initialJobs?: Job[]
   initialTotal?: number
   initialFilterData?: FilterData
+  /** The student-job list instead of the regular one; the two never mix. */
+  student?: boolean
+  /** Shown above the list, e.g. the best-paid student jobs. */
+  children?: React.ReactNode
 }
 
-export default function JobBrowser({ initialJobs, initialTotal, initialFilterData }: JobBrowserProps = {}) {
+export default function JobBrowser({ initialJobs, initialTotal, initialFilterData, student = false, children }: JobBrowserProps = {}) {
   const locale = useLocale()
   const t = COPY[locale]
   // An empty server result usually means the backend was briefly unreachable
@@ -171,10 +185,10 @@ export default function JobBrowser({ initialJobs, initialTotal, initialFilterDat
 
   useEffect(() => {
     if (initialFilterData?.category_options?.length) return
-    getFilters()
+    getFilters({}, student ? "yes" : "no")
       .then(setFilterData)
       .catch(() => {})
-  }, [initialFilterData])
+  }, [initialFilterData, student])
 
   useEffect(() => {
     if (skipJobsFetch.current && reloadKey === 0) {
@@ -185,7 +199,7 @@ export default function JobBrowser({ initialJobs, initialTotal, initialFilterDat
     const gen = ++generation.current
     const count = restorePages.current
     setLoading(true)
-    Promise.all(Array.from({ length: count }, (_, i) => getJobs(toApiParams(filters, search, i + 1))))
+    Promise.all(Array.from({ length: count }, (_, i) => getJobs(toApiParams(filters, search, i + 1, student))))
       .then((results) => {
         if (gen !== generation.current) return
         setJobs(results.flatMap((r) => r.jobs))
@@ -217,7 +231,7 @@ export default function JobBrowser({ initialJobs, initialTotal, initialFilterDat
     const gen = generation.current
     const next = pages + 1
     setLoadingMore(true)
-    getJobs(toApiParams(filters, search, next))
+    getJobs(toApiParams(filters, search, next, student))
       .then((res) => {
         if (gen !== generation.current) return
         setJobs((prev) => {
@@ -237,7 +251,7 @@ export default function JobBrowser({ initialJobs, initialTotal, initialFilterDat
     <div className="job-browser">
       <section className="jobs-hero hero-surface">
         <HeroIllustration />
-        <h1 className="sr-only">{t.heading}</h1>
+        <h1 className="sr-only">{student ? t.studentHeading : t.heading}</h1>
         <SearchBar
           filters={filters}
           onChange={updateFilters}
@@ -249,6 +263,7 @@ export default function JobBrowser({ initialJobs, initialTotal, initialFilterDat
           regionOptions={filterData.region_options ?? []}
           cityOptions={filterData.city_options ?? []}
           countryOptions={filterData.country_options ?? []}
+          student={student}
         />
       </section>
 
@@ -261,11 +276,13 @@ export default function JobBrowser({ initialJobs, initialTotal, initialFilterDat
           total={total}
           categoryOptions={filterData.category_options ?? []}
           salaryHistogram={filterData.salary_histogram ?? []}
+          student={student}
         />
 
         <div className="jobs-main">
+          {children}
           <div className="results-head" ref={resultsRef}>
-            <h2>{loading && jobs.length === 0 ? t.loading : resultsTitle(total, locale)}</h2>
+            <h2>{loading && jobs.length === 0 ? t.loading : resultsTitle(total, locale, student)}</h2>
             <div className="results-head__actions">
               <div className="segmented segmented--compact" role="radiogroup" aria-label={t.sortBy}>
                 {SORT_TABS.map((tab) => (
@@ -277,7 +294,7 @@ export default function JobBrowser({ initialJobs, initialTotal, initialFilterDat
                     className={filters.sort === tab.value ? "segmented__option is-selected" : "segmented__option"}
                     onClick={() => updateFilters({ sort: tab.value })}
                   >
-                    {t[tab.label]}
+                    {student && tab.value === "salary_desc" ? t.highestHourly : t[tab.label]}
                   </button>
                 ))}
               </div>

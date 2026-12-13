@@ -22,6 +22,18 @@ from shared.location_normalizer import (  # noqa: E402
 )
 
 
+STUDENT_SOURCE = "studentposao"
+"""Student-service ads: listed on their own page, apart from regular jobs."""
+
+
+def _student_filter(student: bool | None):
+    if student is None:
+        return None
+    if student:
+        return Job.source == STUDENT_SOURCE
+    return or_(Job.source.is_(None), Job.source != STUDENT_SOURCE)
+
+
 # How recent a job must be to count as "new" — the "Samo novi oglasi" toggle.
 NEW_JOB_DAYS = 3
 
@@ -61,6 +73,7 @@ class JobRepository:
         region: str | None = None,
         country: str | None = None,
         new_only: bool = False,
+        student: bool | None = None,
         sort: str = "newest",
         page: int = 1,
         per_page: int = 21,
@@ -79,6 +92,8 @@ class JobRepository:
         salary_top = case((monthly, func.coalesce(Job.salary_max, Job.salary_min)))
         salary_low = case((monthly, Job.salary_min))
 
+        if student is not None:
+            stmt = stmt.where(_student_filter(student))
         if salary_shown is not None:
             stmt = stmt.where(Job.salary_shown == int(salary_shown))
         if salary_min is not None:
@@ -117,7 +132,8 @@ class JobRepository:
             )
 
         if grouped:
-            return self._grouped_page(stmt, sort=sort, page=page, per_page=per_page)
+            # Student pay is hourly, so on the student list hourly amounts sort.
+            return self._grouped_page(stmt, sort=sort, page=page, per_page=per_page, period="hour" if student else None)
 
         total = self.db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
 
@@ -134,7 +150,7 @@ class JobRepository:
         rows = list(self.db.scalars(stmt))
         return total, [(row, 1, [row.location] if row.location else []) for row in rows]
 
-    def _grouped_page(self, stmt, *, sort: str, page: int, per_page: int):
+    def _grouped_page(self, stmt, *, sort: str, page: int, per_page: int, period: str | None = None):
         """Group the filtered jobs in Python: the live set is a few thousand rows
         at most, and doing it here keeps it the same on SQLite and Postgres."""
         rows = self.db.execute(
@@ -157,13 +173,14 @@ class JobRepository:
             locations = list(dict.fromkeys(c for r in members if r.location for c in sorted(split_cities(r.location))))
             entries.append((rep, len(members), locations))
 
+        # Only amounts in `period` (None: monthly) sort; others count as no amount.
         def top(r):
-            if r.salary_period is not None:
+            if r.salary_period != period:
                 return None
             return r.salary_max if r.salary_max is not None else r.salary_min
 
         def low(r):
-            return None if r.salary_period is not None else r.salary_min
+            return None if r.salary_period != period else r.salary_min
 
         # Missing amounts sort last either way; ties go to the newer ad.
         if sort == "salary_desc":
@@ -268,7 +285,7 @@ class JobRepository:
             for category, basis, lo, hi, location in self.db.execute(stmt)
         ]
 
-    def option_counts(self) -> tuple[Counter, Counter, Counter, Counter]:
+    def option_counts(self, student: bool | None = None) -> tuple[Counter, Counter, Counter, Counter]:
         """Per-category, per-region ('hr' / 'foreign'), per-city and per-country
         counts of live jobs with a salary — the set the job browser lists — for
         filter dropdowns. A job listing several cities counts toward each,
@@ -279,6 +296,8 @@ class JobRepository:
             Job.category, Job.location, Job.title, Job.company, Job.salary_min, Job.salary_max,
             Job.salary_basis, Job.salary_period, Job.source,
         ).where(_live(), Job.salary_shown == 1)
+        if student is not None:
+            stmt = stmt.where(_student_filter(student))
         # option -> the groups (list cards) it matches
         seen: tuple[dict, dict, dict, dict] = ({}, {}, {}, {})
         for r in self.db.execute(stmt):

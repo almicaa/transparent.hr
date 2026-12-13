@@ -24,13 +24,13 @@ export function generateMetadata({ params }: LangProps) {
 
 async function getJobsPageData() {
   const [jobsRes, filtersRes] = await Promise.all([
-    getJobs({ page: 1, per_page: JOBS_PER_PAGE, salary_shown: "yes", sort: "newest" }, { revalidate: 3600 }).catch(() => ({
+    getJobs({ page: 1, per_page: JOBS_PER_PAGE, salary_shown: "yes", sort: "newest", student: "no" }, { revalidate: 3600 }).catch(() => ({
       jobs: [],
       total: 0,
       page: 1,
       per_page: JOBS_PER_PAGE,
     })),
-    getFilters({ revalidate: 3600 }).catch(() => undefined),
+    getFilters({ revalidate: 3600 }, "no").catch(() => undefined),
   ])
   return { jobsRes, filtersRes }
 }

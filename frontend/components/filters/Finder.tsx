@@ -25,6 +25,8 @@ interface FinderProps {
   countryOptions: FilterOption[]
   /** Where the search bar sits, sent with the GA "search" event ("naslovnica" / "oglasi"). */
   placement: string
+  /** Leave out "Plaća od": its steps are monthly amounts (the student list is hourly). */
+  noPay?: boolean
 }
 
 /** The "Što · Gdje · Plaća od" search bar, shared by the home hero and the job list. */
@@ -37,6 +39,7 @@ export default function Finder({
   cityOptions,
   countryOptions,
   placement,
+  noPay = false,
 }: FinderProps) {
   const locale = useLocale()
   const t = COPY[locale]
@@ -48,7 +51,7 @@ export default function Finder({
 
   return (
     <form
-      className="finder"
+      className={noPay ? "finder finder--no-pay" : "finder"}
       role="search"
       onSubmit={(e) => {
         e.preventDefault()
@@ -88,7 +91,7 @@ export default function Finder({
         />
       </div>
 
-      <label className="finder__field finder__field--pay">
+      {noPay ? null : <label className="finder__field finder__field--pay">
         <span className="finder__label">{t.payFrom}</span>
         <select
           value={filters.salaryMin}
@@ -102,7 +105,7 @@ export default function Finder({
             </option>
           ))}
         </select>
-      </label>
+      </label>}
 
       <button type="submit" className="finder__submit" aria-label={t.search}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">

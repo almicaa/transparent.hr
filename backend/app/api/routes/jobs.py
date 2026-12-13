@@ -21,6 +21,7 @@ def get_jobs(
     region: str | None = Query(None, description="'hr' | 'foreign' | None za sve"),
     country: str | None = Query(None, description="npr. 'Njemačka' — oglasi iz te države"),
     new_only: bool = Query(False, description="samo oglasi dodani u zadnja 3 dana"),
+    student: str | None = Query(None, description="'yes' samo studentski poslovi, 'no' bez njih, None svi"),
     sort: str = Query("newest", description="newest | salary_desc | salary_asc"),
     page: int = Query(1, ge=1),
     per_page: int = Query(21, ge=1, le=100),
@@ -40,6 +41,7 @@ def get_jobs(
         region=region,
         country=country,
         new_only=new_only,
+        student=student,
         sort=sort,
         page=page,
         per_page=per_page,
@@ -56,5 +58,8 @@ def get_job(job_id: int, service: JobService = Depends(get_job_service)):
 
 
 @router.get("/filters", response_model=Filters)
-def get_filters(service: JobService = Depends(get_job_service)):
-    return service.get_filters()
+def get_filters(
+    student: str | None = Query(None, description="'yes' | 'no' | None, kao kod /api/jobs"),
+    service: JobService = Depends(get_job_service),
+):
+    return service.get_filters(student)

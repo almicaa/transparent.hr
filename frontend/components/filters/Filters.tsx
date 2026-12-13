@@ -77,10 +77,12 @@ interface SearchBarProps {
   regionOptions: FilterOption[]
   cityOptions: FilterOption[]
   countryOptions: FilterOption[]
+  /** The student list: no monthly-pay picker. */
+  student?: boolean
 }
 
 /** The finder plus removable pills for what's applied outside it. */
-export function SearchBar({ filters, onChange, onSubmit, ...options }: SearchBarProps) {
+export function SearchBar({ filters, onChange, onSubmit, student = false, ...options }: SearchBarProps) {
   const locale = useLocale()
   const t = COPY[locale]
   // Search text and the grana stay in the "Što" field, so they get no pill.
@@ -93,7 +95,7 @@ export function SearchBar({ filters, onChange, onSubmit, ...options }: SearchBar
 
   return (
     <div className="filters">
-      <Finder filters={filters} onChange={onChange} onSubmit={onSubmit} placement="oglasi" {...options} />
+      <Finder filters={filters} onChange={onChange} onSubmit={onSubmit} placement={student ? "studentski" : "oglasi"} noPay={student} {...options} />
 
       {active.length ? (
         <div className="active-filters">
@@ -126,6 +128,8 @@ interface FilterPanelProps {
   total: number
   categoryOptions: FilterOption[]
   salaryHistogram: SalaryBucket[]
+  /** The student-job list: hourly pay and one source, so no salary range or source filter. */
+  student?: boolean
 }
 
 /** The remaining filters: a sidebar on wide screens, a slide-in drawer below that. */
@@ -137,6 +141,7 @@ export function FilterPanel({
   total,
   categoryOptions,
   salaryHistogram,
+  student = false,
 }: FilterPanelProps) {
   const locale = useLocale()
   const t = COPY[locale]
@@ -198,15 +203,17 @@ export function FilterPanel({
             </label>
           </section>
 
-          <section className="drawer__section">
-            <h3>{t.salary}</h3>
-            <SalaryRange
-              histogram={salaryHistogram}
-              min={filters.salaryMin}
-              max={filters.salaryMax}
-              onChange={(salaryMin, salaryMax) => onChange({ salaryMin, salaryMax })}
-            />
-          </section>
+          {student ? null : (
+            <section className="drawer__section">
+              <h3>{t.salary}</h3>
+              <SalaryRange
+                histogram={salaryHistogram}
+                min={filters.salaryMin}
+                max={filters.salaryMax}
+                onChange={(salaryMin, salaryMax) => onChange({ salaryMin, salaryMax })}
+              />
+            </section>
+          )}
 
           <section className="drawer__section">
             <h3>{t.category}</h3>
@@ -231,24 +238,26 @@ export function FilterPanel({
             ) : null}
           </section>
 
-          <section className="drawer__section">
-            <h3>{t.source}</h3>
-            {/* Chips wrap onto a second row instead of scrolling sideways. */}
-            <div className="chip-group" role="radiogroup" aria-label={t.source}>
-              {["", ...SOURCES].map((s) => (
-                <button
-                  key={s || "all"}
-                  type="button"
-                  role="radio"
-                  aria-checked={filters.source === s}
-                  className={filters.source === s ? "chip is-selected" : "chip"}
-                  onClick={() => onChange({ source: s })}
-                >
-                  {s ? SOURCE_LABELS[s] : t.allSources}
-                </button>
-              ))}
-            </div>
-          </section>
+          {student ? null : (
+            <section className="drawer__section">
+              <h3>{t.source}</h3>
+              {/* Chips wrap onto a second row instead of scrolling sideways. */}
+              <div className="chip-group" role="radiogroup" aria-label={t.source}>
+                {["", ...SOURCES].map((s) => (
+                  <button
+                    key={s || "all"}
+                    type="button"
+                    role="radio"
+                    aria-checked={filters.source === s}
+                    className={filters.source === s ? "chip is-selected" : "chip"}
+                    onClick={() => onChange({ source: s })}
+                  >
+                    {s ? SOURCE_LABELS[s] : t.allSources}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
 
         <div className="drawer__footer">

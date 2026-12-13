@@ -36,6 +36,7 @@ class JobService:
         region: str | None = None,
         country: str | None = None,
         new_only: bool = False,
+        student: str | None = None,
         sort: str,
         page: int,
         per_page: int,
@@ -55,6 +56,7 @@ class JobService:
             region=region,
             country=country,
             new_only=new_only,
+            student={"yes": True, "no": False}.get(student),
             sort=sort,
             page=page,
             per_page=per_page,
@@ -91,8 +93,8 @@ class JobService:
             last_updated=self.repo.last_scrape_finished(),
         )
 
-    def get_filters(self) -> Filters:
-        categories, regions, cities, countries = self.repo.option_counts()
+    def get_filters(self, student: str | None = None) -> Filters:
+        categories, regions, cities, countries = self.repo.option_counts({"yes": True, "no": False}.get(student))
         return Filters(
             cities=self.repo.distinct_cities(),
             locations=self.repo.distinct_locations(),

@@ -110,3 +110,33 @@ def test_paging(client):
     assert [j["id"] for j in first["jobs"]] == [5, 4]
     assert [j["id"] for j in second["jobs"]] == [3, 1]
     assert client.get("/api/jobs", params={"per_page": 500}).status_code == 422
+
+
+def add_student_jobs():
+    db = app.dependency_overrides[get_db]()
+    db.add_all([
+        job(20, "Konobar", salary_min=7, period="hour", source="studentposao", category="Turizam"),
+        job(21, "Promotor", location="Split", salary_min=9.5, period="hour", source="studentposao", category="Prodaja", days_old=2),
+    ])
+    db.commit()
+
+
+def test_student_jobs_have_their_own_list(client):
+    add_student_jobs()
+    assert set(ids(client.get("/api/jobs", params={"student": "yes"}))) == {20, 21}
+    assert not {20, 21} & set(ids(client.get("/api/jobs", params={"student": "no", "per_page": 50})))
+    assert {20, 21} <= set(ids(client.get("/api/jobs", params={"per_page": 50})))  # no param: everything
+
+
+def test_student_list_sorts_by_hourly_pay(client):
+    add_student_jobs()
+    assert ids(client.get("/api/jobs", params={"student": "yes", "sort": "salary_desc"})) == [21, 20]
+    assert ids(client.get("/api/jobs", params={"student": "yes", "sort": "salary_asc"})) == [20, 21]
+
+
+def test_filter_counts_follow_the_student_split(client):
+    add_student_jobs()
+    student = client.get("/api/filters", params={"student": "yes"}).json()
+    assert {o["value"]: o["count"] for o in student["city_options"]} == {"Zagreb": 1, "Split": 1}
+    regular = client.get("/api/filters", params={"student": "no"}).json()
+    assert "Prodaja" not in {o["value"] for o in regular["category_options"]}

@@ -21,6 +21,8 @@ export interface GetJobsParams {
   region?: "hr" | "foreign"
   country?: string
   new_only?: boolean
+  /** "yes": only student-service jobs; "no": none of them; unset: everything. */
+  student?: "yes" | "no"
   sort?: JobSort
 }
 
@@ -86,8 +88,8 @@ export async function getTransparencyStats(opts: FetchOptions = {}): Promise<Sal
   }
 }
 
-export async function getFilters(opts: FetchOptions = {}): Promise<Filters> {
-  const res = await fetch(`${API_URL}/api/filters`, cacheInit(opts))
+export async function getFilters(opts: FetchOptions = {}, student?: "yes" | "no"): Promise<Filters> {
+  const res = await fetch(`${API_URL}/api/filters${buildQuery({ student })}`, cacheInit(opts))
   if (!res.ok) throw new Error(`Failed to load filters: ${res.status}`)
   return res.json()
 }
