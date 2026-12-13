@@ -81,7 +81,7 @@ def shortlist(*ids, is_cv=True, related=()):
         is_cv=is_cv,
         profile_summary="Skladištarka s 4 godine iskustva.",
         candidate_ids=list(ids),
-        related=[_Related(job_id=i, reason=f"Srodno {i}.") for i in related],
+        related_ids=list(related),
     )
 
 
@@ -140,23 +140,32 @@ def test_empty_shortlist_skips_round_two(monkeypatch, repo):
     assert len(fake.calls) == 1
 
 
-def test_related_when_nothing_fits(monkeypatch, repo):
-    # 999 is made up and 3 is inactive; 2 is offered twice.
-    use_fake(monkeypatch, shortlist(related=(2, 999, 3, 2)))
+def related(*ids):
+    return [_Related(job_id=i, reason=f"Srodno {i}.") for i in ids]
+
+
+def test_related_read_in_full_in_round_two(monkeypatch, repo):
+    # 999 is made up and 3 is inactive: neither is sent; 2 is offered twice.
+    fake = use_fake(monkeypatch, shortlist(related=(2, 999, 3, 2)), _Answer(matches=[], related=related(2, 2)))
     result = match_cv(repo, "cv.docx", None, CV_DOCX)
     assert result.matches == []
     assert [(r.job.id, r.reason, r.missing) for r in result.related] == [(2, "Srodno 2.", None)]
+    ads = fake.calls[1]["messages"][0]["content"][1]["text"]
+    assert '<oglas id="2" vrsta="srodni">' in ads and 'id="3"' not in ads
 
 
-def test_related_skips_jobs_round_two_dropped(monkeypatch, repo):
-    # Job 1 was shortlisted and dropped in round 2 (a requirement is missing), so it isn't offered as related.
-    use_fake(monkeypatch, shortlist(1, related=(1, 2)), _Answer(matches=[]))
-    assert [r.job.id for r in match_cv(repo, "cv.docx", None, CV_DOCX).related] == [2]
+def test_related_only_from_related_ads(monkeypatch, repo):
+    # Job 1 was sent as a candidate, not as related: round 2 can't move it to related.
+    # Job 2 is in both lists; it is sent once, as a candidate.
+    fake = use_fake(monkeypatch, shortlist(1, 2, related=(2,)), _Answer(matches=[], related=related(1, 2)))
+    assert match_cv(repo, "cv.docx", None, CV_DOCX).related == []
+    assert 'vrsta="srodni"' not in fake.calls[1]["messages"][0]["content"][1]["text"]
 
 
 def test_no_related_with_enough_matches(monkeypatch, repo):
     monkeypatch.setattr(cv_match, "RELATED_BELOW", 1)
-    use_fake(monkeypatch, shortlist(1, related=(2,)), _Answer(matches=[_Match(job_id=1, reason="Odgovara.")]))
+    answer = _Answer(matches=[_Match(job_id=1, reason="Odgovara.")], related=related(2))
+    use_fake(monkeypatch, shortlist(1, related=(2,)), answer)
     result = match_cv(repo, "cv.docx", None, CV_DOCX)
     assert [m.job.id for m in result.matches] == [1] and result.related == []
 
