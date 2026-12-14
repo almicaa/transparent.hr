@@ -122,3 +122,19 @@ def test_good_run_in_between_resets(db, emails, monkeypatch):
         use(monkeypatch, posao, fake_scraper("mojposao", found=40), fake_scraper("hzz", found=300))
         assert run() is True
     assert alerts(emails) == []
+
+
+def test_only_runs_the_named_sources(db, emails, monkeypatch):
+    use(monkeypatch,
+        fake_scraper("posao", found=10),
+        fake_scraper("mojposao", found=40),
+        fake_scraper("hzz", crash=True),
+        fake_scraper("studentposao", crash=True))
+
+    assert asyncio.run(runner.run_all(only=["posao", "mojposao"]))
+    assert [source for source, _, _ in logs(db)] == ["posao", "mojposao"]
+
+
+def test_unknown_source_is_refused(db, emails, monkeypatch):
+    with pytest.raises(ValueError):
+        asyncio.run(runner.run_all(only=["hzzz"]))

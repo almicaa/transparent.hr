@@ -11,4 +11,6 @@ COPY run_all_scrapers.py .
 
 ENV PYTHONPATH=/app
 
-CMD ["python", "run_all_scrapers.py"]
+# HZZ and StudentPosao block cloud servers: they run from a machine in Croatia
+# instead (infra/local-scraper/).
+CMD ["python", "run_all_scrapers.py", "--sources", "posao,mojposao"]

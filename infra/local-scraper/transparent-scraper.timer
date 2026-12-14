@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the Transparent.hr scraper (HZZ, StudentPosao) daily
+
+[Timer]
+OnCalendar=*-*-* 09:00
+# If the computer was off at 09:00, run soon after it starts.
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

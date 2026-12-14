@@ -6,6 +6,11 @@ layout) gets an alert email.
 
 Usage:
   python run_all_scrapers.py --max_jobs 10 --dry-run
+  python run_all_scrapers.py --sources hzz,studentposao
+
+HZZ and StudentPosao refuse connections from cloud servers (Render, in Oregon
+and in Frankfurt alike), so Render runs only posao,mojposao and those two run
+from a machine in Croatia (see infra/local-scraper/).
 """
 
 import asyncio
@@ -78,8 +83,9 @@ def _check_source(source: str, label: str, error: str | None) -> str | None:
     return f"{label}: scraper nije pronašao nijedan oglas ({runs}). Moguće da se promijenio izgled stranice (vidi scraper/debug_selectors.py)."
 
 
-async def run_all(max_jobs=None, dry_run=False) -> bool:
-    """Returns False when some source needs an alert (see _check_source)."""
+async def run_all(max_jobs=None, dry_run=False, only=None) -> bool:
+    """Returns False when some source needs an alert (see _check_source).
+    only: scrape_logs source names to run; None runs every source."""
     base.DRY_RUN = dry_run
 
     sources = [
@@ -90,6 +96,11 @@ async def run_all(max_jobs=None, dry_run=False) -> bool:
         ("hzz", "HZZ", lambda: hzz_hr.scrape_hzz(max_jobs=max_jobs)),
         ("studentposao", "StudentPosao", lambda: studentposao_hr.scrape_studentposao(max_jobs=max_jobs)),
     ]
+    if only is not None:
+        unknown = set(only) - {source for source, _, _ in sources}
+        if unknown:
+            raise ValueError(f"Nepoznati izvori: {', '.join(sorted(unknown))}")
+        sources = [s for s in sources if s[0] in only]
 
     all_new: list[dict] = []
     problems: list[str] = []
@@ -133,8 +144,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--max_jobs", type=int, default=None, help="Cap per-source job count. Omit for no cap — the caught-up early-exit already bounds normal runs.")
     parser.add_argument("--dry-run", dest="dry_run", action="store_true")
+    parser.add_argument("--sources", default=None, help="Comma-separated sources to run (posao,mojposao,hzz,studentposao). Omit for all.")
     args = parser.parse_args()
-    ok = asyncio.run(run_all(max_jobs=args.max_jobs, dry_run=args.dry_run))
+    only = [s.strip() for s in args.sources.split(",") if s.strip()] if args.sources else None
+    ok = asyncio.run(run_all(max_jobs=args.max_jobs, dry_run=args.dry_run, only=only))
     if ok and not args.dry_run:
         _heartbeat()
     sys.exit(0 if ok else 1)

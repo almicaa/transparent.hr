@@ -1,0 +1,14 @@
+# HZZ and StudentPosao block cloud servers, so they run from this machine.
+# Install: see infra/local-scraper/README.md
+[Unit]
+Description=Transparent.hr scraper (HZZ, StudentPosao) from a machine in Croatia
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/jobsrh
+EnvironmentFile=%h/jobsrh/backend/.env
+Environment=PYTHONPATH=%h/jobsrh PYTHONUNBUFFERED=1
+ExecStart=%h/jobsrh/.venv/bin/python run_all_scrapers.py --sources hzz,studentposao
+ExecStopPost=/bin/sh -c '[ "$SERVICE_RESULT" = success ] || notify-send -u critical "Transparent.hr scraper" "HZZ/StudentPosao nije uspio: journalctl --user -u transparent-scraper"'
