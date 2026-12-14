@@ -10,5 +10,6 @@ Type=oneshot
 WorkingDirectory=%h/jobsrh
 EnvironmentFile=%h/jobsrh/backend/.env
 Environment=PYTHONPATH=%h/jobsrh PYTHONUNBUFFERED=1
+ExecStartPre=-%h/jobsrh/infra/local-scraper/notify.sh start
 ExecStart=%h/jobsrh/.venv/bin/python run_all_scrapers.py --sources hzz,studentposao
-ExecStopPost=/bin/sh -c '[ "$SERVICE_RESULT" = success ] || notify-send -u critical "Transparent.hr scraper" "HZZ/StudentPosao nije uspio: journalctl --user -u transparent-scraper"'
+ExecStopPost=-%h/jobsrh/infra/local-scraper/notify.sh stop
